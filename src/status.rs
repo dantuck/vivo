@@ -14,6 +14,7 @@ use serde::Serialize;
 use crate::backup_config::BackupConfig;
 use crate::config::Secrets;
 use crate::repos::{self, RepoTarget, Snapshot};
+use crate::running::{self, Run};
 use crate::schedule;
 use crate::state::{ago, RecoveryState, RemoteState, State, TaskState};
 
@@ -41,6 +42,8 @@ pub struct StatusReport {
     pub problems: usize,
     pub tasks: Vec<TaskReport>,
     pub schedules: Vec<ScheduleReport>,
+    /// Runs in progress right now, oldest first.
+    pub running: Vec<Run>,
 }
 
 #[derive(Debug, Serialize)]
@@ -52,6 +55,8 @@ pub struct TaskReport {
     pub remotes: Vec<RemoteReport>,
     pub last_run: RunReport,
     pub steps: BTreeMap<String, i64>,
+    /// A run is working on this task right now.
+    pub running: bool,
     pub problems: usize,
 }
 
@@ -310,6 +315,7 @@ pub fn task_report(
         remotes,
         last_run,
         steps: recorded.map(|t| t.steps.clone()).unwrap_or_default(),
+        running: false,
         problems,
     }
 }
@@ -330,6 +336,7 @@ pub fn build(config: &BackupConfig, secrets: &Secrets, state: &State, opts: &Opt
         Vec::new().into_iter()
     };
 
+    let running = running::active();
     let mut reports = Vec::new();
     for task in tasks {
         let mine: Vec<&RepoTarget> = targets.iter().filter(|t| t.task == task.name).collect();
@@ -345,7 +352,9 @@ pub fn build(config: &BackupConfig, secrets: &Secrets, state: &State, opts: &Opt
             .and_then(|b| b.steps().policy(&crate::step::Step::Sync))
             .and_then(|p| p.every_secs())
             .unwrap_or(0);
-        reports.push(task_report(&task.name, local, &urls, state.tasks.get(&task.name), sync_every, opts));
+        let mut report = task_report(&task.name, local, &urls, state.tasks.get(&task.name), sync_every, opts);
+        report.running = running.iter().any(|r| r.current == task.name);
+        reports.push(report);
     }
 
     let schedules = schedule::installed_all()
@@ -368,6 +377,7 @@ pub fn build(config: &BackupConfig, secrets: &Secrets, state: &State, opts: &Opt
         problems,
         tasks: reports,
         schedules,
+        running,
     })
 }
 
@@ -551,6 +561,7 @@ mod tests {
                 }],
                 "last_run": { "at": null, "verdict": "ok", "error": null, "warnings": [], "message": null },
                 "steps": {},
+                "running": false,
                 "problems": 1
             })
         );

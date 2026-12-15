@@ -303,7 +303,7 @@ vivo status --no-repos     # skip reading the restic repositories: instant, uses
 
 `status` reads the newest snapshot from each local repository and the result of the last sync to each remote, and exits non-zero when something is stale, failed, or has never run, so you can also call it from a monitor.
 
-With `--json`, stdout is a single JSON document with vivo's verdict (`ok`, `note` or `problem`) next to the raw times and errors, so a script never has to re-implement "older than expected". Exit 0 means no problems, 1 means the report lists problems, and 2 means no report could be made (the output is then `{"schema":1,"fatal":"…"}`). Times are Unix seconds. Keys are never left out (unknown is `null`), new keys can appear at any time, and `schema` changes only when an existing key changes or goes away.
+While a backup is running, `status` says so ("running now", and `running` in the JSON). With `--json`, stdout is a single JSON document with vivo's verdict (`ok`, `note` or `problem`) next to the raw times and errors, so a script never has to re-implement "older than expected". Exit 0 means no problems, 1 means the report lists problems, and 2 means no report could be made (the output is then `{"schema":1,"fatal":"…"}`). Times are Unix seconds. Keys are never left out (unknown is `null`), new keys can appear at any time, and `schema` changes only when an existing key changes or goes away.
 
 ```sh
 vivo status --json | jq '.tasks[] | select(.problems > 0) | {name, remotes: [.remotes[] | select(.verdict == "problem") | .message]}'

@@ -280,6 +280,7 @@ impl Task {
     ) -> bool {
         let mut ok = true;
         let mut error = None;
+        crate::running::set_current(&self.name);
         info!("Running task [{}]", self.name);
         ui::section_header(&format!("Running task [{}]", self.name));
 

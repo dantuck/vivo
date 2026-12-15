@@ -23,8 +23,12 @@ fn row(verdict: Verdict, label: &str, detail: &str) {
     }
 }
 
-fn print_task(task: &TaskReport, now: i64) {
+fn print_task(task: &TaskReport, report: &StatusReport) {
+    let now = report.generated_at;
     println!("\n{}", task.name.bold());
+    if let Some(run) = report.running.iter().find(|r| r.current == task.name) {
+        row(Verdict::Note, "running now", &format!("started {}", ago(now - run.started_at)));
+    }
 
     if let Some(local) = &task.local {
         let label = if local.state == LocalState::None { "backup" } else { "latest backup" };
@@ -51,7 +55,7 @@ fn print_task(task: &TaskReport, now: i64) {
 
 fn print_text(report: &StatusReport) -> CmdResult {
     for task in &report.tasks {
-        print_task(task, report.generated_at);
+        print_task(task, report);
     }
 
     println!();

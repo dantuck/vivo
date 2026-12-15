@@ -217,7 +217,7 @@ Detailed design follows once Part 1 has shipped. This section fixes the directio
 ## Prerequisites in vivo-cli (each its own small spec)
 
 - ~~`--json` for `snapshots` and `schedule status`~~: done. `vivo snapshots [task] [--remote] --json` and `vivo schedule status --json`, same rules as `status --json` (one document, `schema`, exit 0/1/2, `util::exit_with_json`). Restore itself still has no JSON mode.
-- "Is a backup running right now?" There is no way to ask today. Either a lock/pid file in the state dir or a field in `state.json`. Needed so "Back up now" can be disabled and the icon can animate.
+- ~~"Is a backup running right now?"~~ Done: each real run writes `running/<pid>.json` in the state dir (pid, task, current task, start time) and removes it when it ends; stale files (process gone, or pid reused by something that is not vivo) are dropped when read. `status --json` reports it as top-level `running: [{pid, task, current, started_at}]` and per-task `running: bool`. A file watcher on the `running/` directory is enough for the app to react at once. Nothing stops two runs overlapping; the app should disable "Back up now" while `running` is non-empty.
 - A stable, documented place for the log, with a way to tail it.
 - Which macOS folder permissions a backup started from the app gets, compared with the scheduled one. `sources::check_folders` already detects blocked folders; the app needs to show that message instead of a bare failure. This must be tried early on a real Mac.
 

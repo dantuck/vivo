@@ -121,7 +121,11 @@ pub fn run_backup(vivo_config: &VivoConfig, config_path: &str, secrets_path: &st
                 .unwrap_or(&backup_config.default_task);
 
             match backup_config.tasks.iter().find(|t| t.name == task_name) {
-                Some(task) => task.run(vivo_config, &backup_config.tasks, &secrets),
+                Some(task) => {
+                    // Dry runs change nothing, so they are not "running".
+                    let _run = (!vivo_config.dry_run).then(|| vivo::running::start(task_name));
+                    task.run(vivo_config, &backup_config.tasks, &secrets)
+                }
                 None => {
                     eprintln!("error: task '{task_name}' not found in config");
                     false
