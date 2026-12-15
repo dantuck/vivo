@@ -297,9 +297,17 @@ vivo mount ~/mnt/photos --task photos --from rustfs:https://host/photos
 ```sh
 vivo status                # latest snapshot, last sync per remote, schedule
 vivo status --max-age 24   # flag anything older than 24 hours (default 48)
+vivo status --json         # the same report as one JSON document, for scripts and other apps
+vivo status --no-repos     # skip reading the restic repositories: instant, uses recorded state only
 ```
 
 `status` reads the newest snapshot from each local repository and the result of the last sync to each remote, and exits non-zero when something is stale, failed, or has never run, so you can also call it from a monitor.
+
+With `--json`, stdout is a single JSON document with vivo's verdict (`ok`, `note` or `problem`) next to the raw times and errors, so a script never has to re-implement "older than expected". Exit 0 means no problems, 1 means the report lists problems, and 2 means no report could be made (the output is then `{"schema":1,"fatal":"…"}`). Times are Unix seconds. Keys are never left out (unknown is `null`), new keys can appear at any time, and `schema` changes only when an existing key changes or goes away.
+
+```sh
+vivo status --json | jq '.tasks[] | select(.problems > 0) | {name, remotes: [.remotes[] | select(.verdict == "problem") | .message]}'
+```
 
 ### A backup that captured nothing
 

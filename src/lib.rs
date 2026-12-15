@@ -10,6 +10,7 @@ pub mod config_editor;
 pub mod tui;
 pub mod remote_setup;
 pub mod state;
+pub mod status;
 pub mod repos;
 pub mod folders;
 pub mod notice;

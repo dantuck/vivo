@@ -183,6 +183,18 @@ pub fn build_cli() -> Command {
                         .value_parser(value_parser!(u32))
                         .default_value("48")
                         .help("Warn when the newest snapshot or sync is older than this"),
+                )
+                .arg(
+                    Arg::new("json")
+                        .long("json")
+                        .action(ArgAction::SetTrue)
+                        .help("Print the report as one JSON document (exit 0: fine, 1: problems found, 2: no report)"),
+                )
+                .arg(
+                    Arg::new("no-repos")
+                        .long("no-repos")
+                        .action(ArgAction::SetTrue)
+                        .help("Don't open the restic repositories: read only the config and recorded state (fast)"),
                 ),
         )
         .subcommand(
