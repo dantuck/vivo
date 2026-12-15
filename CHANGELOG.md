@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.1](https://github.com/dantuck/vivo/compare/v0.19.0...v0.19.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **update:** register launchd schedules again after replacing the binary ([bb076e8](https://github.com/dantuck/vivo/commit/bb076e8ecc41ed08e1e1e4342067b12aa5508296))
+
 ## [0.19.0](https://github.com/dantuck/vivo/compare/v0.18.2...v0.19.0) (2026-12-15)
 
 
