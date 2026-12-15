@@ -28,6 +28,21 @@ fn validate_task(config_path: &str, task: &str) -> Result<(), String> {
     }
 }
 
+/// After `vivo update` replaced the binary: launchd would refuse to start the existing jobs, so install them again.
+pub fn reregister_after_update(config_path: &str) {
+    let (again, cannot) = schedule::after_binary_replaced(&schedule::installed_all());
+    for (task, when) in again {
+        let name = task.clone().unwrap_or_else(|| "the default task".to_string());
+        match Schedule::new(task, when, config_path).and_then(|s| schedule::install(&s, schedule::Backend::Launchd)) {
+            Ok(_) => println!("Registered the schedule for {name} ({when}) with the new vivo."),
+            Err(e) => eprintln!("warning: could not register the schedule for {name} again: {e}\n  Run `vivo schedule apply` (and `vivo schedule add --at HH:MM` for the default task)."),
+        }
+    }
+    for name in cannot {
+        eprintln!("warning: the schedule for {name} has no recorded time, so it was not registered again. Run `vivo schedule apply`.");
+    }
+}
+
 /// Installs the schedule for `task` and prints the follow-up notes.
 fn install(config_path: &str, task: Option<String>, when: When, print_only: bool) -> CmdResult {
     if let Some(task) = &task {

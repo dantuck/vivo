@@ -102,18 +102,19 @@ pub fn print_update_notice(latest: &str) {
 
 /// Downloads and applies the latest release. If dry_run is true, prints what
 /// would happen without replacing the binary.
-pub fn apply_update(dry_run: bool) -> Result<(), Box<dyn std::error::Error>> {
+/// Returns whether the binary was replaced.
+pub fn apply_update(dry_run: bool) -> Result<bool, Box<dyn std::error::Error>> {
     let releases = fetch_releases()?;
     let Some(latest) = latest_installable(&releases, self_update::get_target()) else {
         println!("No installable release found for this platform yet; try again shortly.");
-        return Ok(());
+        return Ok(false);
     };
     let tag = format!("v{}", latest.version.trim_start_matches('v'));
 
     // self_update only compares versions when no target tag is pinned, so do it here.
     if !is_newer(&latest.version, env!("CARGO_PKG_VERSION")) {
         println!("vivo v{} is already up to date.", env!("CARGO_PKG_VERSION"));
-        return Ok(());
+        return Ok(false);
     }
 
     if dry_run {
@@ -122,7 +123,7 @@ pub fn apply_update(dry_run: bool) -> Result<(), Box<dyn std::error::Error>> {
             env!("CARGO_PKG_VERSION"),
             latest.version.trim_start_matches('v')
         );
-        return Ok(());
+        return Ok(false);
     }
 
     let status = self_update::backends::github::Update::configure()
@@ -140,7 +141,7 @@ pub fn apply_update(dry_run: bool) -> Result<(), Box<dyn std::error::Error>> {
     } else {
         println!("vivo v{} is already up to date.", env!("CARGO_PKG_VERSION"));
     }
-    Ok(())
+    Ok(status.updated())
 }
 
 #[cfg(test)]

@@ -38,15 +38,19 @@ fn cmd_doctor(config_path: &str, secrets_path: &str, fix: bool) {
     std::process::exit(exit_code);
 }
 
-fn cmd_update(dry_run: bool) {
-    if let Err(e) = vivo::update::apply_update(dry_run) {
-        let msg = e.to_string();
-        if msg.contains("Permission denied") || msg.contains("Access is denied") {
-            eprintln!("error: cannot replace binary — try: sudo vivo update");
-        } else {
-            eprintln!("error: update failed: {msg}");
+fn cmd_update(dry_run: bool, config_path: &str) {
+    match vivo::update::apply_update(dry_run) {
+        Ok(true) => schedule::reregister_after_update(config_path),
+        Ok(false) => {}
+        Err(e) => {
+            let msg = e.to_string();
+            if msg.contains("Permission denied") || msg.contains("Access is denied") {
+                eprintln!("error: cannot replace binary — try: sudo vivo update");
+            } else {
+                eprintln!("error: update failed: {msg}");
+            }
+            std::process::exit(1);
         }
-        std::process::exit(1);
     }
 }
 
@@ -187,7 +191,7 @@ fn main() {
         }
         Some(("update", _)) => {
             let dry_run = matches.get_flag("dry-run");
-            cmd_update(dry_run);
+            cmd_update(dry_run, &config_path);
             return;
         }
         _ => {}

@@ -153,6 +153,21 @@ pub fn unit_of(unit: &Installed) -> Option<String> {
     }
 }
 
+/// The launchd jobs to install again after the vivo binary was replaced, as `(task, when)`, and the tasks of
+/// those that cannot be (no recorded time). launchd checks a job against the program it was registered with
+/// and refuses to start it once the file changes (`OS_REASON_CODESIGNING`), so every job needs registering again.
+pub fn after_binary_replaced(units: &[Installed]) -> (Vec<(Option<String>, When)>, Vec<String>) {
+    let mut again = Vec::new();
+    let mut cannot = Vec::new();
+    for unit in units.iter().filter(|u| u.backend == Backend::Launchd) {
+        match unit.when {
+            Some(when) => again.push((unit.task.clone(), when)),
+            None => cannot.push(unit.task.clone().unwrap_or_else(|| "the default task".to_string())),
+        }
+    }
+    (again, cannot)
+}
+
 /// systemd unit basename (`.service` / `.timer` are appended).
 fn unit_name(id: Option<&str>) -> String {
     match id {
@@ -649,6 +664,27 @@ pub fn installed() -> Option<Installed> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_launchd_jobs_are_registered_again_after_an_update() {
+        let unit = |task: Option<&str>, backend, when: Option<&str>| Installed {
+            id: task.map(String::from),
+            backend,
+            when: when.map(|w| When::parse(w).unwrap()),
+            task: task.map(String::from),
+        };
+        let units = [
+            unit(None, Backend::Launchd, Some("daily 03:00")),
+            unit(Some("photos"), Backend::Launchd, Some("weekly mon 02:00")),
+            unit(Some("old"), Backend::Launchd, None),
+            unit(Some("cron"), Backend::Cron, Some("daily 01:00")),
+            unit(None, Backend::Systemd, Some("daily 04:00")),
+        ];
+        let (again, cannot) = after_binary_replaced(&units);
+        assert_eq!(again.iter().map(|(t, w)| (t.as_deref(), w.to_string())).collect::<Vec<_>>(),
+            vec![(None, "daily 03:00".to_string()), (Some("photos"), "weekly mon 02:00".to_string())]);
+        assert_eq!(cannot, ["old"]);
+    }
+
     #[test]
     fn the_scheduler_names_each_unit_the_way_it_installed_it() {
         let unit = |id: Option<&str>, backend| Installed { id: id.map(String::from), backend, when: None, task: None };
