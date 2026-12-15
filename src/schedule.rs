@@ -142,6 +142,17 @@ fn label(id: Option<&str>) -> String {
     }
 }
 
+/// The name the scheduler knows an installed unit by: the launchd label, or the systemd timer.
+/// cron entries have none. A program that wants to run a scheduled job now (`launchctl kickstart`)
+/// needs it, because that runs the job as the scheduler does, with the same macOS permissions.
+pub fn unit_of(unit: &Installed) -> Option<String> {
+    match unit.backend {
+        Backend::Launchd => Some(label(unit.id.as_deref())),
+        Backend::Systemd => Some(format!("{}.timer", unit_name(unit.id.as_deref()))),
+        Backend::Cron => None,
+    }
+}
+
 /// systemd unit basename (`.service` / `.timer` are appended).
 fn unit_name(id: Option<&str>) -> String {
     match id {
@@ -638,6 +649,16 @@ pub fn installed() -> Option<Installed> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_scheduler_names_each_unit_the_way_it_installed_it() {
+        let unit = |id: Option<&str>, backend| Installed { id: id.map(String::from), backend, when: None, task: None };
+        assert_eq!(unit_of(&unit(None, Backend::Launchd)).as_deref(), Some("dev.vivo.backup"));
+        assert_eq!(unit_of(&unit(Some("photos"), Backend::Launchd)).as_deref(), Some("dev.vivo.backup.photos"));
+        assert_eq!(unit_of(&unit(Some("photos"), Backend::Systemd)).as_deref(), Some("vivo-photos.timer"));
+        assert_eq!(unit_of(&unit(None, Backend::Systemd)).as_deref(), Some("vivo.timer"));
+        assert_eq!(unit_of(&unit(None, Backend::Cron)), None);
+    }
+
     use super::*;
 
     fn sample(task: Option<&str>) -> Schedule {

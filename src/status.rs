@@ -40,6 +40,8 @@ pub struct StatusReport {
     pub repos_checked: bool,
     pub ok: bool,
     pub problems: usize,
+    /// The task `vivo` runs when none is named.
+    pub default_task: String,
     pub tasks: Vec<TaskReport>,
     pub schedules: Vec<ScheduleReport>,
     /// Runs in progress right now, oldest first.
@@ -142,6 +144,8 @@ pub struct ScheduleReport {
     pub task: Option<String>,
     pub when: Option<String>,
     pub backend: String,
+    /// What the scheduler calls it: the launchd label or systemd timer; `None` for cron.
+    pub unit: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -363,6 +367,7 @@ pub fn build(config: &BackupConfig, secrets: &Secrets, state: &State, opts: &Opt
             task: u.task.clone(),
             when: u.when.map(|w| w.to_string()),
             backend: u.backend.name().to_string(),
+            unit: schedule::unit_of(u),
         })
         .collect();
 
@@ -375,6 +380,7 @@ pub fn build(config: &BackupConfig, secrets: &Secrets, state: &State, opts: &Opt
         repos_checked: opts.check_repos,
         ok: problems == 0,
         problems,
+        default_task: config.default_task.clone(),
         tasks: reports,
         schedules,
         running,
@@ -569,10 +575,15 @@ mod tests {
 
     #[test]
     fn schedule_report_serializes_a_missing_task_as_null() {
-        let s = ScheduleReport { task: None, when: Some("daily 03:00".into()), backend: "launchd".into() };
+        let s = ScheduleReport {
+            task: None,
+            when: Some("daily 03:00".into()),
+            backend: "launchd".into(),
+            unit: Some("dev.vivo.backup".into()),
+        };
         assert_eq!(
             serde_json::to_value(&s).unwrap(),
-            serde_json::json!({ "task": null, "when": "daily 03:00", "backend": "launchd" })
+            serde_json::json!({ "task": null, "when": "daily 03:00", "backend": "launchd", "unit": "dev.vivo.backup" })
         );
     }
 }
