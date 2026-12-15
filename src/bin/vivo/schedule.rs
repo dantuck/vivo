@@ -142,10 +142,14 @@ pub fn cmd_schedule_add(config_path: &str, args: &ArgMatches) -> CmdResult {
 
 /// Makes the installed schedules match the config's `schedule` nodes.
 pub fn cmd_schedule_apply(config_path: &str, args: &ArgMatches) -> CmdResult {
-    let print_only = args.get_flag("print");
+    apply_schedules(config_path, args.get_flag("print"))
+}
+
+/// A paused task is not scheduled, so its unit is removed until it is resumed.
+pub fn apply_schedules(config_path: &str, print_only: bool) -> CmdResult {
     let config = vivo::BackupConfig::from_file(config_path)?;
     let declared: Vec<(String, When)> =
-        config.tasks.iter().filter_map(|t| Some((t.name.clone(), t.schedule()?))).collect();
+        config.tasks.iter().filter(|t| !t.paused()).filter_map(|t| Some((t.name.clone(), t.schedule()?))).collect();
 
     let mut slugs: HashMap<String, &str> = HashMap::new();
     for (name, _) in &declared {
@@ -224,6 +228,9 @@ fn drift(config_path: &str, units: &[schedule::Installed]) -> Vec<Drift> {
     let Ok(config) = vivo::BackupConfig::from_file(config_path) else { return out };
     for t in &config.tasks {
         let Some(when) = t.schedule() else { continue };
+        if t.paused() {
+            continue;
+        }
         let slug = schedule::slug(&t.name);
         match units.iter().find(|u| u.id.as_deref() == Some(&slug)) {
             None => out.push(Drift {
@@ -244,8 +251,16 @@ fn drift(config_path: &str, units: &[schedule::Installed]) -> Vec<Drift> {
         }
     }
     for u in units.iter().filter(|u| u.id.is_some()) {
-        let declared = config.tasks.iter().any(|t| Some(schedule::slug(&t.name)) == u.id && t.schedule().is_some());
-        if !declared {
+        let task = config.tasks.iter().find(|t| Some(schedule::slug(&t.name)) == u.id && t.schedule().is_some());
+        if let Some(paused) = task.filter(|t| t.paused()) {
+            out.push(Drift {
+                task: paused.name.clone(),
+                kind: "paused_but_installed",
+                message: format!("task '{0}' is paused but still installed — run `vivo schedule apply` to remove it", paused.name),
+            });
+            continue;
+        }
+        if task.is_none() {
             let task = u.task.as_deref().or(u.id.as_deref()).unwrap_or("");
             out.push(Drift {
                 task: task.to_string(),

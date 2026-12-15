@@ -142,6 +142,8 @@ pub struct Task {
     backup: Option<Backup>,
     /// When `vivo schedule apply` runs this task automatically.
     schedule: Option<When>,
+    /// Left out of schedules and of the groups that call it, until resumed (`paused #true`).
+    paused: bool,
     /// Run before the task's backup; one that fails stops the whole task.
     before: Vec<Before>,
     commands: Vec<String>,
@@ -155,7 +157,7 @@ pub struct Task {
 impl Task {
     pub(crate) fn decode(src: &Source, node: &KdlNode) -> Result<Self, ConfigError> {
         let children = src.children(node);
-        src.only(children, &["description", "backup", "schedule", "before", "command", "calls", "on-success", "on-failure"])?;
+        src.only(children, &["description", "backup", "schedule", "paused", "before", "command", "calls", "on-success", "on-failure"])?;
         Ok(Task {
             name: src.argument(node)?,
             description: src
@@ -170,6 +172,11 @@ impl Task {
                 .optional(children, "schedule")?
                 .map(|n| When::parse(&src.string_value(n)?).map_err(|e| src.error(n, e)))
                 .transpose()?,
+            paused: src
+                .optional(children, "paused")?
+                .map(|n| src.bool_value(n))
+                .transpose()?
+                .unwrap_or(false),
             before: named(children, "before")
                 .map(|n| Before::decode(src, n))
                 .collect::<Result<_, _>>()?,
@@ -215,6 +222,10 @@ fn run_call(
     }
     seen.insert(name.to_string());
     let ok = match tasks.iter().find(|t| t.name == name) {
+        Some(task) if task.paused => {
+            ui::info(&format!("Task [{name}] is paused, so it was skipped. Resume it with `vivo task resume {name}`."));
+            true
+        }
         Some(task) => {
             let ok = task.run_inner(config, tasks, secrets, seen);
             ui::info(&format!("Task [{name}] {}.", if ok { "completed" } else { "finished with errors" }));
@@ -250,6 +261,11 @@ impl Task {
 
     pub fn schedule(&self) -> Option<When> {
         self.schedule
+    }
+
+    /// Paused tasks are not scheduled and are skipped when a group calls them; running one by name still works.
+    pub fn paused(&self) -> bool {
+        self.paused
     }
 
     pub fn call_names(&self) -> &[String] {
@@ -643,5 +659,14 @@ mod tests {
         );
         assert!(run_task(&kdl, true));
         assert!(!marker.exists());
+    }
+
+    #[test]
+    fn a_task_can_be_paused_and_a_bad_value_is_refused() {
+        let kdl = |extra: &str| format!("default-task \"a\"\ntasks {{\n    task \"a\" {{\n        {extra}\n        backup {{\n            repo \"/r\"\n            directory \"/d\"\n        }}\n    }}\n}}\n");
+        let paused = crate::BackupConfig::parse("t.kdl", &kdl("paused #true")).unwrap();
+        assert!(paused.tasks[0].paused());
+        assert!(!crate::BackupConfig::parse("t.kdl", &kdl("")).unwrap().tasks[0].paused());
+        assert!(crate::BackupConfig::parse("t.kdl", &kdl("paused \"yes\"")).is_err());
     }
 }

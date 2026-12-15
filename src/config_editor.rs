@@ -501,6 +501,18 @@ pub fn set_task_schedule(kdl: &str, task_name: &str, when: Option<&str>) -> Resu
     Ok(doc.to_string())
 }
 
+/// Pauses a task (`paused #true`) or resumes it (the node is removed).
+pub fn set_task_paused(kdl: &str, task_name: &str, paused: bool) -> Result<String, String> {
+    let mut doc = parse(kdl)?;
+    let task = find_task(&mut doc, task_name)?;
+    let children = task.ensure_children();
+    children.nodes_mut().retain(|n| n.name().value() != "paused");
+    if paused {
+        push_snippet(children, "paused #true", 8)?;
+    }
+    Ok(doc.to_string())
+}
+
 /// `value` as a quoted KDL string.
 pub(crate) fn quote(value: &str) -> String {
     format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
@@ -747,6 +759,16 @@ fn swap_calls(kdl: &str, task_name: &str, a: usize, b: usize) -> Result<String, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_task_is_paused_and_resumed_without_duplicating_the_node() {
+        let kdl = "default-task \"a\"\ntasks {\n    task \"a\" {\n        backup {\n            repo \"/r\"\n            directory \"/d\"\n        }\n    }\n}\n";
+        let paused = set_task_paused(kdl, "a", true).unwrap();
+        assert!(paused.contains("paused #true"));
+        assert_eq!(set_task_paused(&paused, "a", true).unwrap().matches("paused").count(), 1);
+        assert!(!set_task_paused(&paused, "a", false).unwrap().contains("paused"));
+        assert!(set_task_paused(kdl, "nope", true).is_err());
+    }
 
     #[test]
     fn a_first_folder_becomes_the_directory_and_later_ones_are_included() {
