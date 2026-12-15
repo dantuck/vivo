@@ -187,6 +187,8 @@ One release (`feat(status): add --json and --no-repos`). Release Please bumps th
 
 # Part 2 — Tray app (outline)
 
+**Built so far (`../vivo-tray`, 0.1.0):** scope items 1 and 2 (status and notifications) and "Back up now". Decisions made while building it: the app is called **Vivo**, bundle id `dev.vivo.tray`; it reads `status --json` after state changes and every 30 minutes; "Back up now" from the menu runs the default task and the cards run a single named task, both with output appended to `vivo.log`; it is not signed, has no updater, and requires vivo rather than bundling it. Still open: the open questions below about signing, updating and bundling, and the folder-permission check on a Mac with the app installed (the dev build was run from a terminal, which has its own permissions).
+
 Detailed design follows once Part 1 has shipped. This section fixes the direction so Part 1 does not paint it into a corner.
 
 ## Scope, in release order
