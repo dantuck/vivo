@@ -193,8 +193,73 @@ pub fn cmd_schedule_remove(config_path: &str, args: &ArgMatches) -> CmdResult {
     Ok(())
 }
 
-pub fn cmd_schedule_status(config_path: &str) -> CmdResult {
+/// Where the installed units and the config disagree.
+#[derive(serde::Serialize)]
+struct Drift {
+    task: String,
+    /// `not_installed`, `different_time` or `not_in_config`.
+    kind: &'static str,
+    /// The line `vivo schedule status` prints for it.
+    message: String,
+}
+
+/// Compares the installed units with the config; an unreadable config just skips the comparison.
+fn drift(config_path: &str, units: &[schedule::Installed]) -> Vec<Drift> {
+    let mut out = Vec::new();
+    let Ok(config) = vivo::BackupConfig::from_file(config_path) else { return out };
+    for t in &config.tasks {
+        let Some(when) = t.schedule() else { continue };
+        let slug = schedule::slug(&t.name);
+        match units.iter().find(|u| u.id.as_deref() == Some(&slug)) {
+            None => out.push(Drift {
+                task: t.name.clone(),
+                kind: "not_installed",
+                message: format!("task '{}' is set to run {when} but is not installed — run `vivo schedule apply`", t.name),
+            }),
+            Some(u) if u.when.is_some_and(|w| w != when) => out.push(Drift {
+                task: t.name.clone(),
+                kind: "different_time",
+                message: format!(
+                    "task '{}' is installed for {} but the config says {when} — run `vivo schedule apply`",
+                    t.name,
+                    u.when.map_or_else(String::new, |w| w.to_string())
+                ),
+            }),
+            Some(_) => {}
+        }
+    }
+    for u in units.iter().filter(|u| u.id.is_some()) {
+        let declared = config.tasks.iter().any(|t| Some(schedule::slug(&t.name)) == u.id && t.schedule().is_some());
+        if !declared {
+            let task = u.task.as_deref().or(u.id.as_deref()).unwrap_or("");
+            out.push(Drift {
+                task: task.to_string(),
+                kind: "not_in_config",
+                message: format!("'{task}' is installed but no longer in the config — run `vivo schedule apply` to remove it"),
+            });
+        }
+    }
+    out
+}
+
+pub fn cmd_schedule_status(config_path: &str, json: bool) -> CmdResult {
     let units = schedule::installed_all();
+    let drift = drift(config_path, &units);
+
+    if json {
+        let document = serde_json::json!({
+            "schema": 1,
+            "log": vivo::state::log_path().display().to_string(),
+            "units": units.iter().map(|u| serde_json::json!({
+                "task": u.task,
+                "when": u.when.map(|w| w.to_string()),
+                "backend": u.backend.name(),
+            })).collect::<Vec<_>>(),
+            "drift": drift,
+        });
+        crate::util::exit_with_json(&document, 0);
+    }
+
     if units.is_empty() {
         println!("Not scheduled. Run `vivo schedule add` to back up automatically.");
     }
@@ -209,26 +274,8 @@ pub fn cmd_schedule_status(config_path: &str) -> CmdResult {
     if !units.is_empty() {
         println!("Logs: {}", vivo::state::log_path().display());
     }
-
-    // Compare with the config; an unreadable config just skips the comparison.
-    if let Ok(config) = vivo::BackupConfig::from_file(config_path) {
-        for t in &config.tasks {
-            let Some(when) = t.schedule() else { continue };
-            let slug = schedule::slug(&t.name);
-            match units.iter().find(|u| u.id.as_deref() == Some(&slug)) {
-                None => println!("! task '{}' is set to run {when} but is not installed — run `vivo schedule apply`", t.name),
-                Some(u) if u.when.is_some_and(|w| w != when) => {
-                    println!("! task '{}' is installed for {} but the config says {when} — run `vivo schedule apply`", t.name, u.when.map_or_else(String::new, |w| w.to_string()))
-                }
-                Some(_) => {}
-            }
-        }
-        for u in units.iter().filter(|u| u.id.is_some()) {
-            let declared = config.tasks.iter().any(|t| Some(schedule::slug(&t.name)) == u.id && t.schedule().is_some());
-            if !declared {
-                println!("! '{}' is installed but no longer in the config — run `vivo schedule apply` to remove it", u.task.as_deref().or(u.id.as_deref()).unwrap_or(""));
-            }
-        }
+    for d in &drift {
+        println!("! {}", d.message);
     }
     Ok(())
 }

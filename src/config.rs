@@ -171,7 +171,16 @@ pub fn build_cli() -> Command {
                         .about("Remove one task's schedule (and its `schedule` config node), or every schedule")
                         .arg(Arg::new("task").long("task").short('t').value_name("TASK").help("Only this task (default: remove all schedules)")),
                 )
-                .subcommand(Command::new("status").about("Show installed schedules and whether they match the config")),
+                .subcommand(
+                    Command::new("status")
+                        .about("Show installed schedules and whether they match the config")
+                        .arg(
+                            Arg::new("json")
+                                .long("json")
+                                .action(ArgAction::SetTrue)
+                                .help("Print the schedules and any drift as one JSON document"),
+                        ),
+                ),
         )
         .subcommand(
             Command::new("status")
@@ -219,6 +228,12 @@ pub fn build_cli() -> Command {
                         .long("remote")
                         .action(ArgAction::SetTrue)
                         .help("List the off-site copies instead of the local repository"),
+                )
+                .arg(
+                    Arg::new("json")
+                        .long("json")
+                        .action(ArgAction::SetTrue)
+                        .help("Print the snapshots as one JSON document (exit 0: fine, 1: a repository could not be read, 2: no report)"),
                 ),
         )
         .subcommand(

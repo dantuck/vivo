@@ -3,16 +3,13 @@
 //! The decisions are made in `vivo::status`; this prints them as text, or as
 //! JSON with `--json`.
 
-use std::io::Write;
-use std::process;
-
 use clap::ArgMatches;
 use colored::Colorize;
 use vivo::repos;
 use vivo::state::{ago, now, State};
 use vivo::status::{self, LocalState, Options, RemoteSyncState, StatusReport, TaskReport, Verdict};
 
-use crate::util::CmdResult;
+use crate::util::{exit_with_json, CmdResult};
 
 const OK: &str = "✓";
 const WARN: &str = "!";
@@ -86,14 +83,6 @@ fn print_text(report: &StatusReport) -> CmdResult {
     } else {
         Err(format!("{} problem(s) found — see above (`vivo doctor` checks the setup itself)", report.problems).into())
     }
-}
-
-/// Writes the one JSON document and ends the process: 0 when fine, 1 when
-/// problems were found, 2 when there is no report. Nothing else goes to stdout.
-fn exit_with_json(document: &impl serde::Serialize, code: i32) -> ! {
-    let mut out = std::io::stdout().lock();
-    let written = serde_json::to_writer_pretty(&mut out, document).is_ok() && writeln!(out).is_ok() && out.flush().is_ok();
-    process::exit(if written { code } else { 2 });
 }
 
 pub fn cmd_status(config_path: &str, secrets_path: &str, args: &ArgMatches) -> CmdResult {

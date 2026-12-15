@@ -33,6 +33,15 @@ pub fn finish(result: CmdResult) {
     }
 }
 
+/// Writes the one JSON document a `--json` command prints and ends the process
+/// with `code`. Nothing else may go to stdout, so a program can parse it.
+pub fn exit_with_json(document: &impl serde::Serialize, code: i32) -> ! {
+    use std::io::Write;
+    let mut out = std::io::stdout().lock();
+    let written = serde_json::to_writer_pretty(&mut out, document).is_ok() && writeln!(out).is_ok() && out.flush().is_ok();
+    process::exit(if written { code } else { 2 });
+}
+
 /// Maps an inquire result into a `CmdResult`-compatible one: Esc / Ctrl-C is
 /// `Stop::Cancelled`, any other prompt failure is `Stop::Failed`.
 pub fn prompt<T>(answer: Result<T, InquireError>) -> Result<T, Stop> {

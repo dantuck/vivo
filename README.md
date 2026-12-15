@@ -95,7 +95,7 @@ task "photos" {
 ```sh
 vivo schedule apply            # make the installed schedules match the config
 vivo schedule add --task photos --at 03:30 --weekly sun   # writes the schedule node, then installs it
-vivo schedule status           # what is installed, and does it match the config?
+vivo schedule status           # what is installed, and does it match the config? (--json for programs)
 vivo schedule remove --task photos   # remove one (and its config node); no --task removes them all
 vivo schedule add              # the original: the default task, daily at 02:00 (asks on a terminal)
 ```
@@ -331,7 +331,7 @@ task "backup" {
 ## Restoring
 
 ```sh
-vivo snapshots [TASK]            # list what's in the local repository (--remote for off-site copies)
+vivo snapshots [TASK]            # list what's in the local repository (--remote for off-site copies, --json for programs)
 vivo restore                     # guided: pick a task, snapshot and destination
 vivo restore docs --path /Users/me/Documents/taxes   # just part of a backup
 vivo restore docs --snapshot 1a2b3c4d --target ~/old # a specific snapshot, somewhere specific

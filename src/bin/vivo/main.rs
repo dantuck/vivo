@@ -124,7 +124,8 @@ fn main() {
                 Some(("add", args)) => finish(cmd_schedule_add(&config_path, args)),
                 Some(("apply", args)) => finish(cmd_schedule_apply(&config_path, args)),
                 Some(("remove", args)) => finish(cmd_schedule_remove(&config_path, args)),
-                Some(("status", _)) | None => finish(cmd_schedule_status(&config_path)),
+                Some(("status", args)) => finish(cmd_schedule_status(&config_path, args.get_flag("json"))),
+                None => finish(cmd_schedule_status(&config_path, false)),
                 _ => unreachable!(),
             }
             return;
