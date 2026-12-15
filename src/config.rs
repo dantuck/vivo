@@ -90,7 +90,14 @@ pub fn build_cli() -> Command {
                 .arg_required_else_help(true)
                 .subcommand(Command::new("init").about("Create a new config file"))
                 .subcommand(Command::new("edit").about("Open config in $EDITOR"))
-                .subcommand(Command::new("show").about("Print config to stdout")),
+                .subcommand(
+                    Command::new("show").about("Print config to stdout").arg(
+                        Arg::new("json")
+                            .long("json")
+                            .action(ArgAction::SetTrue)
+                            .help("Print tasks, folders, schedules and remotes as one JSON document (exit 2: no document)"),
+                    ),
+                ),
         )
         .subcommand(
             Command::new("secrets")
@@ -330,6 +337,41 @@ pub fn build_cli() -> Command {
                         .arg(Arg::new("exclude-file").long("exclude-file").value_name("PATH").help("Exclude file path")),
                 )
                 .subcommand(Command::new("list").about("List backup tasks"))
+                .subcommand(
+                    Command::new("default")
+                        .about("Choose the task that `vivo` runs when none is named")
+                        .arg(Arg::new("name").index(1).required(true).value_name("NAME")),
+                )
+                .subcommand(
+                    Command::new("folder")
+                        .about("Change the folders a task backs up")
+                        .subcommand_required(true)
+                        .arg_required_else_help(true)
+                        .subcommand(
+                            Command::new("add")
+                                .about("Back up another folder in a task")
+                                .arg(Arg::new("task").long("task").short('t').required(true).value_name("TASK"))
+                                .arg(Arg::new("path").required(true).index(1).value_name("PATH")),
+                        )
+                        .subcommand(
+                            Command::new("replace")
+                                .about("Change a folder a task backs up to another path, keeping its place")
+                                .arg(Arg::new("task").long("task").short('t').required(true).value_name("TASK"))
+                                .arg(Arg::new("from").required(true).index(1).value_name("OLD"))
+                                .arg(Arg::new("to").required(true).index(2).value_name("NEW")),
+                        )
+                        .subcommand(
+                            Command::new("suggest")
+                                .about("List the folders that start with what has been typed, as JSON")
+                                .arg(Arg::new("input").index(1).value_name("INPUT").allow_hyphen_values(true)),
+                        )
+                        .subcommand(
+                            Command::new("remove")
+                                .about("Stop backing up a folder in a task")
+                                .arg(Arg::new("task").long("task").short('t').required(true).value_name("TASK"))
+                                .arg(Arg::new("path").required(true).index(1).value_name("PATH")),
+                        ),
+                )
                 .subcommand(
                     Command::new("remove")
                         .about("Remove a backup task")

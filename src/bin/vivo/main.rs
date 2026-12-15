@@ -30,7 +30,7 @@ use secrets::{
     cmd_secrets_edit, cmd_secrets_import_b2, cmd_secrets_import_s3, cmd_secrets_init,
     cmd_secrets_show,
 };
-use task::{cmd_task_add, cmd_task_list, cmd_task_remove};
+use task::{cmd_task_default, cmd_task_folder, cmd_task_add, cmd_task_list, cmd_task_remove};
 use util::finish;
 
 fn cmd_doctor(config_path: &str, secrets_path: &str, fix: bool) {
@@ -84,7 +84,7 @@ fn main() {
                     }
                 }
                 Some(("edit", _)) => cmd_config_edit(&config_path),
-                Some(("show", _)) => cmd_config_show(&config_path),
+                Some(("show", args)) => cmd_config_show(&config_path, &secrets_path, args.get_flag("json")),
                 _ => unreachable!(),
             }
             return;
@@ -109,6 +109,8 @@ fn main() {
                 Some(("add", args)) => finish(cmd_task_add(&config_path, args)),
                 Some(("list", _)) => finish(cmd_task_list(&config_path)),
                 Some(("remove", args)) => finish(cmd_task_remove(&config_path, args)),
+                Some(("folder", args)) => finish(cmd_task_folder(&config_path, args)),
+                Some(("default", args)) => finish(cmd_task_default(&config_path, args)),
                 _ => unreachable!(),
             }
             return;
