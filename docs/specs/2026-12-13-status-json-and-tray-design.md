@@ -187,7 +187,14 @@ One release (`feat(status): add --json and --no-repos`). Release Please bumps th
 
 # Part 2 — Tray app (outline)
 
-**Built so far (`../vivo-tray`, 0.1.0):** scope items 1 and 2 (status and notifications) and "Back up now". Decisions made while building it: the app is called **Vivo**, bundle id `dev.vivo.tray`; it reads `status --json` after state changes and every 30 minutes; "Back up now" from the menu runs the default task and the cards run a single named task, both with output appended to `vivo.log`; it is not signed, has no updater, and requires vivo rather than bundling it. Still open: the open questions below about signing, updating and bundling, and the folder-permission check on a Mac with the app installed (the dev build was run from a terminal, which has its own permissions).
+**Built so far (`../vivo-tray`, 0.1.0):** scope items 1 and 2 (status and notifications) and "Back up now". Decisions made while building it:
+
+- The app is called **Vivo**, bundle id `dev.vivo.tray`. It reads `status --json` after state changes and every 30 minutes.
+- **It requires vivo and does not bundle it.** A scheduled backup runs the installed `vivo`; a second copy inside the app would drift. If vivo is missing or too old, a setup card says so and offers `vivo update` or the install command.
+- **Folder permissions:** a backup runs with the macOS permissions of whatever started it. A task with a launchd schedule is started with `launchctl kickstart`, so it has exactly the scheduled run's access (`schedules[].unit` and `default_task` in the report exist for this). A task with no schedule is started by the app and needs the app to have Full Disk Access; the card says so when macOS blocks a folder.
+- **Updates and signing:** signed with the Developer ID certificate, hardened runtime; updates come from GitHub releases with a key of its own, as Jotlet's do. Release builds only have the updater. The release guide is in `../vivo-tray/docs/how-to/release-macos.md`.
+
+Not done: the updater key (needs a password only its owner can choose), a public `dantuck/vivo-tray` repository, the first notarization and release, and the restore and configuration screens.
 
 Detailed design follows once Part 1 has shipped. This section fixes the direction so Part 1 does not paint it into a corner.
 
