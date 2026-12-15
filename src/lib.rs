@@ -12,6 +12,7 @@ pub mod remote_setup;
 pub mod state;
 pub mod running;
 pub mod status;
+pub mod settings;
 pub mod repos;
 pub mod folders;
 pub mod notice;

@@ -187,7 +187,19 @@ pub fn cmd_config_edit(config_path: &str) {
     open_in_editor(config_path);
 }
 
-pub fn cmd_config_show(config_path: &str) {
+pub fn cmd_config_show(config_path: &str, secrets_path: &str, json: bool) {
+    if json {
+        // The names of the credential profiles are best effort: reading them decrypts the secrets.
+        let profiles = vivo::remote_setup::load_secrets(secrets_path).ok().map(|s| {
+            let mut names: Vec<String> = s.credentials.keys().cloned().collect();
+            names.sort();
+            names
+        });
+        match vivo::BackupConfig::from_file(config_path) {
+            Ok(config) => crate::util::exit_with_json(&vivo::settings::build(&config, profiles), 0),
+            Err(fatal) => crate::util::exit_with_json(&serde_json::json!({ "schema": vivo::settings::SCHEMA, "fatal": fatal }), 2),
+        }
+    }
     match fs::read_to_string(config_path) {
         Ok(contents) => print!("{contents}"),
         Err(e) => eprintln!("error: could not read config '{config_path}': {e}"),

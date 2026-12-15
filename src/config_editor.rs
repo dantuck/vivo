@@ -564,6 +564,69 @@ pub fn set_backup_directory(kdl: &str, task_name: &str, directory: Option<&str>)
     Ok(doc.to_string())
 }
 
+/// Adds a folder to back up: the `directory` when the task has none, else an
+/// `include`. A folder that is already listed is left as it is.
+pub fn add_source_folder(kdl: &str, task_name: &str, path: &str) -> Result<String, String> {
+    if path.trim().is_empty() {
+        return Err("a folder cannot be empty".to_string());
+    }
+    let mut doc = parse(kdl)?;
+    let task = find_task(&mut doc, task_name)?;
+    let children = find_backup(task, task_name)?.ensure_children();
+    let listed = children
+        .nodes()
+        .iter()
+        .any(|n| matches!(n.name().value(), "directory" | "include") && first_arg(n) == Some(path));
+    if listed {
+        return Ok(doc.to_string());
+    }
+    if children.nodes().iter().any(|n| n.name().value() == "directory") {
+        push_snippet(children, &format!("include {}", quote(path)), 12)?;
+    } else {
+        push_snippet(children, &format!("directory {}", quote(path)), 12)?;
+    }
+    Ok(doc.to_string())
+}
+
+/// Changes a listed folder to another path, in the same place and as the same kind of node
+/// (`directory` stays the directory). Errors if `from` is not listed or `to` already is.
+pub fn replace_source_folder(kdl: &str, task_name: &str, from: &str, to: &str) -> Result<String, String> {
+    if to.trim().is_empty() {
+        return Err("a folder cannot be empty".to_string());
+    }
+    let mut doc = parse(kdl)?;
+    let task = find_task(&mut doc, task_name)?;
+    let children = find_backup(task, task_name)?.ensure_children();
+    let is_folder = |n: &KdlNode| matches!(n.name().value(), "directory" | "include");
+    if from != to && children.nodes().iter().any(|n| is_folder(n) && first_arg(n) == Some(to)) {
+        return Err(format!("task '{task_name}' already backs up '{to}'"));
+    }
+    let node = children
+        .nodes_mut()
+        .iter_mut()
+        .find(|n| is_folder(n) && first_arg(n) == Some(from))
+        .ok_or_else(|| format!("task '{task_name}' does not back up '{from}'"))?;
+    if let Some(entry) = node.entries_mut().iter_mut().find(|e| e.name().is_none()) {
+        *entry = str_entry(to);
+    }
+    Ok(doc.to_string())
+}
+
+/// Stops backing up a folder, whether it is the `directory` or an `include`.
+pub fn remove_source_folder(kdl: &str, task_name: &str, path: &str) -> Result<String, String> {
+    let mut doc = parse(kdl)?;
+    let task = find_task(&mut doc, task_name)?;
+    let children = find_backup(task, task_name)?.ensure_children();
+    let before = children.nodes().len();
+    children
+        .nodes_mut()
+        .retain(|n| !(matches!(n.name().value(), "directory" | "include") && first_arg(n) == Some(path)));
+    if children.nodes().len() == before {
+        return Err(format!("task '{task_name}' does not back up '{path}'"));
+    }
+    Ok(doc.to_string())
+}
+
 /// Appends nodes written as KDL text (e.g. a `steps { ... }` block) to a task's
 /// backup block. For starting points that set several things at once.
 pub fn add_backup_snippet(kdl: &str, task_name: &str, snippet: &str) -> Result<String, String> {
@@ -684,6 +747,38 @@ fn swap_calls(kdl: &str, task_name: &str, a: usize, b: usize) -> Result<String, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_first_folder_becomes_the_directory_and_later_ones_are_included() {
+        let kdl = "default-task \"a\"\ntasks {\n    task \"a\" {\n        backup {\n            repo \"/r\"\n        }\n    }\n}\n";
+        let one = add_source_folder(kdl, "a", "$HOME/Docs").unwrap();
+        assert!(one.contains("directory \"$HOME/Docs\""));
+        let two = add_source_folder(&one, "a", "$HOME/Pics").unwrap();
+        assert!(two.contains("include \"$HOME/Pics\""));
+        // Adding it again changes nothing.
+        assert_eq!(add_source_folder(&two, "a", "$HOME/Pics").unwrap(), two);
+        assert_eq!(add_source_folder(&two, "a", "$HOME/Docs").unwrap(), two);
+    }
+
+    #[test]
+    fn a_folder_is_changed_in_place_and_keeps_its_kind() {
+        let kdl = "default-task \"a\"\ntasks {\n    task \"a\" {\n        backup {\n            repo \"/r\"\n            directory \"/d\"\n            include \"/i\"\n        }\n    }\n}\n";
+        let changed = replace_source_folder(kdl, "a", "/d", "/new").unwrap();
+        assert!(changed.contains("directory \"/new\"") && changed.contains("include \"/i\""));
+        assert!(!changed.contains("\"/d\""));
+        assert!(replace_source_folder(kdl, "a", "/d", "/i").is_err(), "already listed");
+        assert!(replace_source_folder(kdl, "a", "/missing", "/x").is_err());
+    }
+
+    #[test]
+    fn a_folder_is_removed_wherever_it_is_listed() {
+        let kdl = "default-task \"a\"\ntasks {\n    task \"a\" {\n        backup {\n            repo \"/r\"\n            directory \"/d\"\n            include \"/i\"\n        }\n    }\n}\n";
+        let no_include = remove_source_folder(kdl, "a", "/i").unwrap();
+        assert!(!no_include.contains("/i\""));
+        let none = remove_source_folder(&no_include, "a", "/d").unwrap();
+        assert!(!none.contains("directory"));
+        assert!(remove_source_folder(&none, "a", "/d").is_err());
+    }
 
     const BASE_KDL: &str = r#"default-task "backup"
 tasks {

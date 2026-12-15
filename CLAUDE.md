@@ -91,7 +91,7 @@ tasks {
 
 **Subcommands:**
 - `vivo init` — checks prerequisites (restic, sops, age key) and bootstraps config/secrets files; on a TTY: offers to install tools and create the age key, asks what to back up, sets the restic password, adds and tests a first remote, and offers a first backup. `vivo` refuses to run with the `change-me` placeholder password, and exits non-zero when a backup or remote sync fails
-- `vivo config {init,edit,show}` — manage the KDL backup config file
+- `vivo config {init,edit,show}` — manage the KDL backup config file. `show --json` (`src/settings.rs`: `{schema, default_task, tasks:[{name, has_backup, repo, folders, exclude, schedule, remotes:[{url, credentials}], calls}], credential_profiles}`; names only, `null` when the secrets can't be read; exit 2 with `{"schema":1,"fatal":…}`) is the tray's settings screen's read side, under the same contract rules as `status --json`. `vivo task folder {add,remove} --task T <path>` edits `directory`/`include` (`config_editor::add_source_folder`); `vivo task folder suggest [--] <input>` prints `{schema, suggestions}` from `folders::folder_suggestions` for a path field; `vivo task default <name>` sets the default task; `vivo task add` without `--repo` off a terminal takes the suggested repository path
 - `vivo secrets {init,edit,show,import-b2,import-s3}` — manage the SOPS-encrypted secrets file
 - `vivo remote {add,list,test,remove}` — `add` is guided on a TTY when `--url`/`--credentials` are omitted; `test` checks every remote (or `--task`)
 - `vivo manage` — full-screen TUI config manager (see below)
