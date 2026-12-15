@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.19.0](https://github.com/dantuck/vivo/compare/v0.18.2...v0.19.0) (2026-12-15)
+
+
+### Features
+
+* **snapshots,schedule:** add --json to snapshots and schedule status ([138e2f2](https://github.com/dantuck/vivo/commit/138e2f2d4ed422e3d0c5a3d732fafa1386a85cbf))
+* **status:** add --json and --no-repos ([a034fc9](https://github.com/dantuck/vivo/commit/a034fc95bc5dfd724b356fb575f3dcb91e8158d0))
+* **status:** report runs that are in progress ([99c994d](https://github.com/dantuck/vivo/commit/99c994d4654908d3c20c03b37320a8b4910a6dc4))
+* **status:** report the default task and each schedule's unit name ([37babe4](https://github.com/dantuck/vivo/commit/37babe4d2ad52187617f7335d502bb210839271b))
+
 ## [0.18.2](https://github.com/dantuck/vivo/compare/v0.18.1...v0.18.2) (2026-10-23)
 
 
