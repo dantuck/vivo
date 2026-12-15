@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.20.0](https://github.com/dantuck/vivo/compare/v0.19.1...v0.20.0) (2026-12-15)
+
+
+### Features
+
+* **config:** add config show --json and folder editing for tasks ([c8fb6d6](https://github.com/dantuck/vivo/commit/c8fb6d69e4e90f057b153722aab05d5daf364c15))
+* **task:** add pause and resume for scheduled tasks ([6bb2c93](https://github.com/dantuck/vivo/commit/6bb2c939b4cf3a7e032ee17ec82e2141d981acba))
+
 ## [0.19.1](https://github.com/dantuck/vivo/compare/v0.19.0...v0.19.1) (2026-12-15)
 
 
