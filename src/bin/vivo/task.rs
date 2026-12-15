@@ -130,3 +130,20 @@ pub fn cmd_task_default(config_path: &str, matches: &clap::ArgMatches) -> CmdRes
     println!("'{name}' is now the default task.");
     Ok(())
 }
+
+/// `vivo task pause|resume`: flips the `paused` flag, then makes the installed schedules match, so a paused
+/// task's launchd job is gone until it is resumed. Running the task by name still works.
+pub fn cmd_task_pause(config_path: &str, matches: &clap::ArgMatches, paused: bool) -> CmdResult {
+    let name = matches.get_one::<String>("name").expect("name is required");
+    update_file(config_path, |kdl| vivo::config_editor::set_task_paused(kdl, name, paused))?;
+    let scheduled = vivo::BackupConfig::from_file(config_path)?.tasks.iter().any(|t| &t.name == name && t.schedule().is_some());
+    if scheduled {
+        crate::schedule::apply_schedules(config_path, false)?;
+    }
+    if paused {
+        println!("Paused '{name}'. It will not run on a schedule or with a group until you run `vivo task resume {name}`.");
+    } else {
+        println!("Resumed '{name}'.");
+    }
+    Ok(())
+}

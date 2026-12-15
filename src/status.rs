@@ -59,6 +59,8 @@ pub struct TaskReport {
     pub steps: BTreeMap<String, i64>,
     /// A run is working on this task right now.
     pub running: bool,
+    /// The task is paused: it is not scheduled, so nothing about it counts as a problem.
+    pub paused: bool,
     pub problems: usize,
 }
 
@@ -320,8 +322,30 @@ pub fn task_report(
         last_run,
         steps: recorded.map(|t| t.steps.clone()).unwrap_or_default(),
         running: false,
+        paused: false,
         problems,
     }
+}
+
+/// A paused task is not expected to back up, so its old snapshots and failures are notes, not problems.
+pub fn pause(report: &mut TaskReport) {
+    let soften = |v: &mut Verdict| {
+        if *v == Verdict::Problem {
+            *v = Verdict::Note;
+        }
+    };
+    if let Some(local) = report.local.as_mut() {
+        soften(&mut local.verdict);
+    }
+    for remote in &mut report.remotes {
+        soften(&mut remote.verdict);
+        if let Some(recovery) = remote.recovery.as_mut() {
+            soften(&mut recovery.verdict);
+        }
+    }
+    soften(&mut report.last_run.verdict);
+    report.paused = true;
+    report.problems = 0;
 }
 
 /// The whole report. Errors are the reasons no report could be made.
@@ -358,6 +382,9 @@ pub fn build(config: &BackupConfig, secrets: &Secrets, state: &State, opts: &Opt
             .unwrap_or(0);
         let mut report = task_report(&task.name, local, &urls, state.tasks.get(&task.name), sync_every, opts);
         report.running = running.iter().any(|r| r.current == task.name);
+        if task.paused() {
+            pause(&mut report);
+        }
         reports.push(report);
     }
 
@@ -418,6 +445,16 @@ mod tests {
         let t = r.map(|r| recorded(url, r));
         let mut report = task_report("t", None, &[url.to_string()], t.as_ref(), sync_every, &opts());
         report.remotes.remove(0)
+    }
+
+    #[test]
+    fn a_paused_task_has_notes_instead_of_problems() {
+        let mut report = task_report("t", Some(LocalFacts::Latest(Some(snapshot(72)))), &[], None, 0, &opts());
+        assert_eq!(report.problems, 1);
+        pause(&mut report);
+        assert!(report.paused);
+        assert_eq!(report.problems, 0);
+        assert_eq!(report.local.unwrap().verdict, Verdict::Note);
     }
 
     #[test]
@@ -568,6 +605,7 @@ mod tests {
                 "last_run": { "at": null, "verdict": "ok", "error": null, "warnings": [], "message": null },
                 "steps": {},
                 "running": false,
+                "paused": false,
                 "problems": 1
             })
         );

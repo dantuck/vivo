@@ -338,6 +338,16 @@ pub fn build_cli() -> Command {
                 )
                 .subcommand(Command::new("list").about("List backup tasks"))
                 .subcommand(
+                    Command::new("pause")
+                        .about("Stop scheduling a task and skip it when a group runs it, until resumed")
+                        .arg(Arg::new("name").index(1).required(true).value_name("NAME")),
+                )
+                .subcommand(
+                    Command::new("resume")
+                        .about("Schedule a paused task again")
+                        .arg(Arg::new("name").index(1).required(true).value_name("NAME")),
+                )
+                .subcommand(
                     Command::new("default")
                         .about("Choose the task that `vivo` runs when none is named")
                         .arg(Arg::new("name").index(1).required(true).value_name("NAME")),

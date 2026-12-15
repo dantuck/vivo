@@ -33,6 +33,8 @@ pub struct TaskSettings {
     pub exclude: Vec<String>,
     /// `daily 03:00` or `weekly mon 03:00`.
     pub schedule: Option<String>,
+    /// Not scheduled and skipped by groups until resumed.
+    pub paused: bool,
     pub remotes: Vec<RemoteSettings>,
     pub calls: Vec<String>,
 }
@@ -57,6 +59,7 @@ pub fn build(config: &BackupConfig, credential_profiles: Option<Vec<String>>) ->
                 folders: backup.map_or_else(Vec::new, |b| b.source_folders().into_iter().map(String::from).collect()),
                 exclude: backup.map_or_else(Vec::new, |b| b.exclude().to_vec()),
                 schedule: task.schedule().map(|w| w.to_string()),
+                paused: task.paused(),
                 remotes: task
                     .backup_remotes()
                     .into_iter()
@@ -85,6 +88,7 @@ mod tests {
 tasks {
     task "a" {
         schedule "daily 03:00"
+        paused #true
         backup {
             repo "/r"
             directory "/d"
@@ -106,6 +110,8 @@ tasks {
         assert_eq!(json["schema"], 1);
         assert_eq!(json["tasks"][0]["folders"], serde_json::json!(["/d", "/i"]));
         assert_eq!(json["tasks"][0]["schedule"], "daily 03:00");
+        assert_eq!(json["tasks"][0]["paused"], true);
+        assert_eq!(json["tasks"][1]["paused"], false);
         assert_eq!(json["tasks"][0]["remotes"][0]["credentials"], "aws");
         assert_eq!(json["tasks"][1]["has_backup"], false);
         assert_eq!(json["credential_profiles"], serde_json::json!(["aws"]));

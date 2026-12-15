@@ -30,7 +30,7 @@ use secrets::{
     cmd_secrets_edit, cmd_secrets_import_b2, cmd_secrets_import_s3, cmd_secrets_init,
     cmd_secrets_show,
 };
-use task::{cmd_task_default, cmd_task_folder, cmd_task_add, cmd_task_list, cmd_task_remove};
+use task::{cmd_task_pause, cmd_task_default, cmd_task_folder, cmd_task_add, cmd_task_list, cmd_task_remove};
 use util::finish;
 
 fn cmd_doctor(config_path: &str, secrets_path: &str, fix: bool) {
@@ -111,6 +111,8 @@ fn main() {
                 Some(("remove", args)) => finish(cmd_task_remove(&config_path, args)),
                 Some(("folder", args)) => finish(cmd_task_folder(&config_path, args)),
                 Some(("default", args)) => finish(cmd_task_default(&config_path, args)),
+                Some(("pause", args)) => finish(cmd_task_pause(&config_path, args, true)),
+                Some(("resume", args)) => finish(cmd_task_pause(&config_path, args, false)),
                 _ => unreachable!(),
             }
             return;
