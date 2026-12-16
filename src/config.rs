@@ -241,6 +241,34 @@ pub fn build_cli() -> Command {
                         .long("json")
                         .action(ArgAction::SetTrue)
                         .help("Print the snapshots as one JSON document (exit 0: fine, 1: a repository could not be read, 2: no report)"),
+                )
+                .arg(
+                    Arg::new("list")
+                        .long("list")
+                        .value_name("ID")
+                        .requires("task")
+                        .help("List the files inside one snapshot (one folder at a time; see --dir)"),
+                )
+                .arg(
+                    Arg::new("dir")
+                        .long("dir")
+                        .value_name("PATH")
+                        .requires("list")
+                        .help("With --list: the folder inside the snapshot to list (default: /)"),
+                )
+                .arg(
+                    Arg::new("size")
+                        .long("size")
+                        .value_name("ID")
+                        .requires("task")
+                        .conflicts_with("list")
+                        .help("Report how much disk space restoring this whole snapshot would take"),
+                )
+                .arg(
+                    Arg::new("from")
+                        .long("from")
+                        .value_name("local|URL")
+                        .help("With --list or --size: read the local repository (default) or this remote URL"),
                 ),
         )
         .subcommand(
@@ -273,6 +301,25 @@ pub fn build_cli() -> Command {
                         .value_name("PATH")
                         .action(ArgAction::Append)
                         .help("Only restore this path inside the snapshot (repeatable)"),
+                )
+                .arg(
+                    Arg::new("overwrite")
+                        .long("overwrite")
+                        .value_name("MODE")
+                        .value_parser(["always", "if-changed", "if-newer", "never"])
+                        .help("What to do with a file that already exists in the target (default: always)"),
+                )
+                .arg(
+                    Arg::new("verify")
+                        .long("verify")
+                        .action(ArgAction::SetTrue)
+                        .help("Read the restored files back and compare them with the backup"),
+                )
+                .arg(
+                    Arg::new("dry-run")
+                        .long("dry-run")
+                        .action(ArgAction::SetTrue)
+                        .help("Show what would be restored without writing anything"),
                 ),
         )
         .subcommand(Command::new("update").about("Update vivo to the latest release"))

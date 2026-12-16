@@ -119,11 +119,25 @@ pub fn cmd_restore(config_path: &str, secrets_path: &str, args: &ArgMatches) -> 
             return Ok(());
         }
     }
-    std::fs::create_dir_all(&target).map_err(|e| format!("could not create {}: {e}", target.display()))?;
+    let dry_run = args.get_flag("dry-run");
+    if !dry_run {
+        std::fs::create_dir_all(&target).map_err(|e| format!("could not create {}: {e}", target.display()))?;
+    }
 
-    println!("\nRestoring snapshot {snapshot} from {} into {} ...\n", source.config_url, target.display());
+    println!("\n{} snapshot {snapshot} from {} into {} ...\n", if dry_run { "Checking a restore of" } else { "Restoring" }, source.config_url, target.display());
     let mut cmd = source.restic();
     cmd.args(["restore", &snapshot, "--target"]).arg(&target);
+    if let Some(mode) = args.get_one::<String>("overwrite") {
+        cmd.args(["--overwrite", mode]);
+    }
+    // restic refuses both together: a dry run writes nothing, so there is nothing to read back.
+    if args.get_flag("verify") && !dry_run {
+        cmd.arg("--verify");
+    }
+    if dry_run {
+        // `-vv` makes restic list each file it would write.
+        cmd.args(["--dry-run", "-vv"]);
+    }
     for path in args.get_many::<String>("path").into_iter().flatten() {
         cmd.args(["--include", path]);
     }
@@ -135,6 +149,10 @@ pub fn cmd_restore(config_path: &str, secrets_path: &str, args: &ArgMatches) -> 
         return Err(format!("restic restore failed ({status})").into());
     }
 
+    if dry_run {
+        println!("\nNothing was written: this is what a restore into {} would do.", target.display());
+        return Ok(());
+    }
     println!("\nRestored into {}.", target.display());
     let example = snapshots.last().and_then(|s| s.paths.first()).map_or(String::new(), |p| format!(" (e.g. {}{p})", target.display()));
     println!("Files keep their original folder structure beneath it{example}.");
