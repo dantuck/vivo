@@ -120,22 +120,27 @@ jobs:
 
       - name: Trigger marketing site rebuild
         run: |
-          git clone https://x-access-token:${GH_TOKEN}@github.com/dantuck/vivo-marketing.git
+          repo=dantuck/vivo-marketing
+          git clone https://x-access-token:${GH_TOKEN}@github.com/${repo}.git
           cd vivo-marketing
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git checkout -b "release/${VERSION}"
           echo "${VERSION}" > src/_version
+          if git diff --quiet; then
+            echo "src/_version already says ${VERSION}; nothing to do."
+            exit 0
+          fi
           git add src/_version
           git commit -m "chore: release ${VERSION}"
           git push origin "release/${VERSION}" || echo "Branch already exists, continuing."
 
           if ! pr_output=$(gh pr create \
             --title "chore: release ${VERSION}" \
-            --body "Automated release PR — merge to trigger marketing site rebuild." \
+            --body "Automated release PR: it gives the marketing site a commit to rebuild from." \
             --base main \
             --head "release/${VERSION}" \
-            --repo dantuck/vivo-marketing 2>&1); then
+            --repo ${repo} 2>&1); then
             if echo "$pr_output" | grep -qi "already exists"; then
               echo "PR already exists, skipping."
             else
@@ -143,6 +148,29 @@ jobs:
               echo "$pr_output"
               exit 1
             fi
+          fi
+
+          # src/_version is one line that every release rewrites, so two release PRs open at once conflict
+          # whichever merges second (v0.20.0 did, with v0.19.1 still waiting). The site never reads the file;
+          # it only needs a commit on main to rebuild. So close the older release PRs this one supersedes,
+          # and merge this one now. (Auto-merge cannot do it: main has no required checks, so a PR is never
+          # blocked and GitHub refuses to enable it.)
+          open_prs=$(gh pr list --repo ${repo} --state open --json number,headRefName \
+            --jq '.[] | select(.headRefName | startswith("release/v")) | "\(.number) \(.headRefName)"')
+          while read -r number head; do
+            [ -n "$number" ] || continue
+            case "$head" in release/v*) ;; *) continue ;; esac
+            older="${head#release/}"
+            [ "$older" != "${VERSION}" ] || continue
+            if [ "$(printf '%s\n%s\n' "$older" "${VERSION}" | sort -V | tail -n 1)" = "${VERSION}" ]; then
+              gh pr close "$number" --repo ${repo} --delete-branch --comment "Superseded by ${VERSION}."
+            fi
+          done <<< "$open_prs"
+
+          if ! merge_output=$(gh pr merge "release/${VERSION}" --repo ${repo} --squash --delete-branch 2>&1); then
+            echo "::error::Opened the marketing release PR but could not merge it; merge it by hand:"
+            echo "$merge_output"
+            exit 1
           fi
         env:
           GH_TOKEN: ${{ secrets.MARKETING_DEPLOY_TOKEN }}
