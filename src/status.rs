@@ -7,7 +7,7 @@
 //! `docs/specs/2026-12-13-status-json-and-tray-design.md`): add fields freely,
 //! but changing or removing one means bumping [`SCHEMA`].
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use serde::Serialize;
 
@@ -61,6 +61,9 @@ pub struct TaskReport {
     pub running: bool,
     /// The task is paused: it is not scheduled, so nothing about it counts as a problem.
     pub paused: bool,
+    /// The scheduled tasks that run this one by calling it, directly or through other groups: what makes it
+    /// back up when it has no schedule of its own. Empty when nothing scheduled calls it, or when it is paused.
+    pub runs_with: Vec<String>,
     pub problems: usize,
 }
 
@@ -323,8 +326,39 @@ pub fn task_report(
         steps: recorded.map(|t| t.steps.clone()).unwrap_or_default(),
         running: false,
         paused: false,
+        runs_with: Vec::new(),
         problems,
     }
+}
+
+/// The tasks in `runners` (the ones something schedules) that run `target` by calling it, directly or through
+/// other groups. A paused task is skipped by a group, so it is run by none, and a paused group passes nothing on.
+/// Circular calls are followed once.
+pub fn runs_with(config: &BackupConfig, runners: &[String], target: &str) -> Vec<String> {
+    let find = |name: &str| config.tasks.iter().find(|t| t.name == name);
+    if find(target).is_some_and(|t| t.paused()) {
+        return Vec::new();
+    }
+    let calls_target = |start: &str| {
+        let mut seen = HashSet::new();
+        let mut pending = vec![start.to_string()];
+        while let Some(name) = pending.pop() {
+            if !seen.insert(name.clone()) {
+                continue;
+            }
+            let Some(task) = find(&name) else { continue };
+            for call in task.call_names() {
+                if call == target {
+                    return true;
+                }
+                if find(call).is_some_and(|t| !t.paused()) {
+                    pending.push(call.clone());
+                }
+            }
+        }
+        false
+    };
+    runners.iter().filter(|r| r.as_str() != target && calls_target(r)).cloned().collect()
 }
 
 /// A paused task is not expected to back up, so its old snapshots and failures are notes, not problems.
@@ -365,6 +399,11 @@ pub fn build(config: &BackupConfig, secrets: &Secrets, state: &State, opts: &Opt
     };
 
     let running = running::active();
+    let installed = schedule::installed_all();
+    // What a schedule runs: its own task, or the default task for the unnamed one.
+    let mut runners: Vec<String> = installed.iter().map(|u| u.task.clone().unwrap_or_else(|| config.default_task.clone())).collect();
+    runners.sort();
+    runners.dedup();
     let mut reports = Vec::new();
     for task in tasks {
         let mine: Vec<&RepoTarget> = targets.iter().filter(|t| t.task == task.name).collect();
@@ -382,13 +421,14 @@ pub fn build(config: &BackupConfig, secrets: &Secrets, state: &State, opts: &Opt
             .unwrap_or(0);
         let mut report = task_report(&task.name, local, &urls, state.tasks.get(&task.name), sync_every, opts);
         report.running = running.iter().any(|r| r.current == task.name);
+        report.runs_with = runs_with(config, &runners, &task.name);
         if task.paused() {
             pause(&mut report);
         }
         reports.push(report);
     }
 
-    let schedules = schedule::installed_all()
+    let schedules = installed
         .iter()
         .map(|u| ScheduleReport {
             task: u.task.clone(),
@@ -445,6 +485,67 @@ mod tests {
         let t = r.map(|r| recorded(url, r));
         let mut report = task_report("t", None, &[url.to_string()], t.as_ref(), sync_every, &opts());
         report.remotes.remove(0)
+    }
+
+    fn config_of(kdl: &str) -> BackupConfig {
+        BackupConfig::parse("t", kdl).unwrap()
+    }
+
+    const GROUPED: &str = r#"
+        default-task "backup"
+        tasks {
+            task "a" { backup { repo "/r/a"; directory "/d/a" } }
+            task "b" { backup { repo "/r/b"; directory "/d/b" } }
+            task "c" { schedule "daily 02:00"; backup { repo "/r/c"; directory "/d/c" } }
+            task "inner" { calls "b" }
+            task "backup" { calls "a"; calls "inner" }
+        }
+    "#;
+
+    fn runners(names: &[&str]) -> Vec<String> {
+        names.iter().map(|n| n.to_string()).collect()
+    }
+
+    #[test]
+    fn a_task_runs_with_the_scheduled_group_that_calls_it_directly_or_through_another() {
+        let config = config_of(GROUPED);
+        let scheduled = runners(&["backup", "c"]);
+        assert_eq!(runs_with(&config, &scheduled, "a"), ["backup"]);
+        assert_eq!(runs_with(&config, &scheduled, "b"), ["backup"], "through `inner`");
+        // A task with only its own schedule, and the group itself, run with nothing else.
+        assert!(runs_with(&config, &scheduled, "c").is_empty());
+        assert!(runs_with(&config, &scheduled, "backup").is_empty());
+    }
+
+    #[test]
+    fn a_group_that_nothing_schedules_runs_nothing() {
+        let config = config_of(GROUPED);
+        assert!(runs_with(&config, &runners(&["c"]), "a").is_empty());
+        assert!(runs_with(&config, &[], "a").is_empty());
+    }
+
+    #[test]
+    fn a_paused_task_is_skipped_by_its_group_and_a_paused_group_passes_nothing_on() {
+        let paused_task = GROUPED.replace(r#"task "a" {"#, r#"task "a" { paused #true;"#);
+        assert!(runs_with(&config_of(&paused_task), &runners(&["backup"]), "a").is_empty());
+        let paused_group = GROUPED.replace(r#"task "inner" {"#, r#"task "inner" { paused #true;"#);
+        let config = config_of(&paused_group);
+        assert!(runs_with(&config, &runners(&["backup"]), "b").is_empty(), "inner is skipped, so b is never reached");
+        assert_eq!(runs_with(&config, &runners(&["backup"]), "a"), ["backup"]);
+    }
+
+    #[test]
+    fn calls_that_go_round_in_a_circle_end() {
+        let config = config_of(
+            r#"default-task "x"
+            tasks {
+                task "x" { calls "y" }
+                task "y" { calls "x"; calls "t" }
+                task "t" { backup { repo "/r/t"; directory "/d/t" } }
+            }"#,
+        );
+        assert_eq!(runs_with(&config, &runners(&["x"]), "t"), ["x"]);
+        assert!(runs_with(&config, &runners(&["x"]), "missing").is_empty());
     }
 
     #[test]
@@ -606,6 +707,7 @@ mod tests {
                 "steps": {},
                 "running": false,
                 "paused": false,
+                "runs_with": [],
                 "problems": 1
             })
         );
