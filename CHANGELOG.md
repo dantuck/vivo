@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/dantuck/vivo/compare/v0.21.0...v0.22.0) (2026-12-16)
+
+
+### Features
+
+* **restore:** browse inside a snapshot, and restore with overwrite rules, verify and dry run ([89c4aa8](https://github.com/dantuck/vivo/commit/89c4aa868b691ec9e99ff453eb307e542b96c4b0))
+
 ## [0.21.0](https://github.com/dantuck/vivo/compare/v0.20.0...v0.21.0) (2026-12-16)
 
 
