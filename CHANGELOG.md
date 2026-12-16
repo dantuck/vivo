@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/dantuck/vivo/compare/v0.20.0...v0.21.0) (2026-12-16)
+
+
+### Features
+
+* **status:** report which scheduled task runs each task ([2af0393](https://github.com/dantuck/vivo/commit/2af0393d7fc25c8782af62d5f80a43c0ae174991))
+
 ## [0.20.0](https://github.com/dantuck/vivo/compare/v0.19.1...v0.20.0) (2026-12-15)
 
 
