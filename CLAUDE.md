@@ -111,3 +111,8 @@ tasks {
 - `src/config_editor.rs` — pure KDL mutation functions (add/remove/edit task, remote, call; set default task); all return `Result<String, String>`. `add_backup_node`/`remove_backup_node` (`include`/`exclude`), `set_backup_directory`, `add_backup_snippet`/`add_task_snippet`/`add_task_text` (append KDL text indented like its neighbours via `push_snippet`, keeping the snippet's own quoting), `suggest_repo_path`
 - `src/folders.rs` — folder prompts shared by the TUI and `vivo task add`: `normalize_path` (`~`/home → `$HOME`, quotes and `\ ` from dragged paths), `folder_suggestions` + `FolderCompleter` (Tab-completion, case-insensitive, keeps `~`/`$HOME` as typed), `ask_folder` (confirms a folder that doesn't exist) and `ask_folders` (one, then more until blank). The folder being backed up is never created; only the repository is
 - `src/templates.rs` — starting points for new tasks as pure data: `Plan` (folders, excludes, exclude-file, `before`, `steps` text, schedule), `photos_plan`/`custom_plan`, `render_task` (the task as indented KDL) and `apply_plan`. A Photos library (`*.photoslibrary`) among the folders adds `before "! pgrep -x Photos"` and excludes only `**/*.photoslibrary/resources/derivatives`; excluding the bundle itself would also drop anything included from inside it (checked against restic), a looser pattern would hit other apps' folders
+
+## Disk space
+
+`task tidy` lists build files that can be deleted; `task tidy -- --yes` deletes them, and `--deep` takes all of
+`target/` (then rebuild before running `vivo-tray`'s dev app, which uses `target/debug/vivo`).
