@@ -33,6 +33,17 @@ ctrlc = "3.4"
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 sha2 = "0.10.9"
 
+# Smaller target/: file and line in backtraces, no debug info for dependencies.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# Without debug info Cargo strips build tools, which then fail to load on recent macOS.
+[profile.dev.build-override]
+strip = "none"
+
 [profile.release]
 lto = "thin"
 
