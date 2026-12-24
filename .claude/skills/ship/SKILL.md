@@ -172,3 +172,12 @@ EOF
 
 Report the PR URL back to the user. Do not merge it — merging main is a
 separate, explicit action the user must request.
+
+## Phase 7 — Tidy
+
+```bash
+sh scripts/clean.sh --yes
+```
+
+It removes incremental caches and old Cargo files. If it refuses because a
+build is running, leave that process alone and say cleanup was skipped.
