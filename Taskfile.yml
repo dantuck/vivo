@@ -1,6 +1,11 @@
 version: "3"
 
 tasks:
+  tidy:
+    desc: List build files that can be deleted (task tidy -- --yes deletes them)
+    cmds:
+      - sh scripts/clean.sh {{.CLI_ARGS}}
+
   remove-bucket:
     desc: Remove a rustfs/S3 bucket using credentials from vivo secrets
     summary: |
